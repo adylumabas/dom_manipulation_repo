@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DOM Traversal Interactive</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      background: #eef2f7;
+      font-family: 'Segoe UI', 'Inter', system-ui, -apple-system, Roboto, 'Helvetica Neue', sans-serif;
+      padding: 2rem 1.5rem;
+      color: #1a2c3e;
+    }
+
+    /* main card — clean, white, subtle shadow */
+    .workspace {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: white;
+      border-radius: 28px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    /* header area with title & meta */
+    .lab-header {
+      background: #ffffff;
+      padding: 1.5rem 2rem 0.8rem 2rem;
+      border-bottom: 2px solid #e9edf2;
+    }
+    .lab-header h1 {
+      font-size: 1.7rem;
+      font-weight: 600;
+      background: linear-gradient(135deg, #1e466e, #2c5a8c);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      letter-spacing: -0.2px;
+      display: inline-block;
+    }
+  
+    .info-strip {
+      background: #f8fafd;
+      padding: 0.6rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      font-size: 0.8rem;
+      color: #2c3e4e;
+      border-top: 1px solid #e2e8f0;
+      border-bottom: 1px solid #e2e8f0;
+      justify-content: space-between;
+    }
+    .info-strip span {
+      background: #eef2f9;
+      padding: 0.2rem 0.9rem;
+      border-radius: 30px;
+    }
+    .info-strip strong {
+      font-weight: 600;
+      color: #1e5a7d;
+    }
+
+    /* DOM tree container */
+    .dom-panel {
+      padding: 1.8rem 2rem;
+      background: #ffffff;
+    }
+
+    /* tree node base styles */
+    .tree-node {
+      transition: all 0.1s ease;
+      cursor: pointer;
+    }
+
+    /* Grandparent: bold card-like but flat */
+    .grandparent {
+      background: #fef7e0;
+      border-left: 6px solid #e67e22;
+      padding: 1rem 1.2rem;
+      margin-bottom: 1rem;
+      border-radius: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      font-weight: 600;
+      font-size: 1.1rem;
+      color: #b45f1b;
+    }
+
+    /* Parent block: clean indentation */
+    .parent {
+      background: #f1f9fe;
+      border-left: 4px solid #3498db;
+      padding: 0.7rem 1rem;
+      margin: 0.8rem 0 0.6rem 1.2rem;
+      border-radius: 14px;
+      font-weight: 500;
+      color: #1f618d;
+      transition: all 0.1s;
+    }
+
+    /* Children: inline-block list style */
+    .child {
+      background: #ffffff;
+      border: 1px solid #cbdde9;
+      padding: 0.3rem 0.9rem;
+      margin: 0.4rem 0.4rem 0.4rem 2rem;
+      border-radius: 24px;
+      display: inline-block;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: #2c5a7a;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+      transition: all 0.1s;
+    }
+
+    /* each child row for better readability (wrap) */
+    .children-container {
+      margin-top: 6px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* highlight effect  */
+    .highlight {
+      background: #ffe8d9 !important;
+      border: 2px solid #e67e22 !important;
+      box-shadow: 0 4px 12px rgba(230, 126, 34, 0.2) !important;
+      transform: scale(1.01);
+    }
+    .parent.highlight {
+      background: #ffeedb !important;
+      border-left: 4px solid #e67e22 !important;
+      border: 2px solid #f39c12 !important;
+    }
+    .child.highlight {
+      background: #fff0dd !important;
+      border: 2px solid #e67e22 !important;
+      color: #c75d12;
+    }
+
+    /* Button row glass style */
+    .controls {
+      padding: 1.5rem 2rem 2rem 2rem;
+      background: #ffffff;
+      border-top: 1px solid #eef2f8;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.8rem;
+    }
+
+    .controls button {
+      background: #f2f5f9;
+      border: 1px solid #cfdfed;
+      padding: 0.55rem 1.3rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+      font-family: inherit;
+      color: #2c5a7a;
+      border-radius: 40px;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+    }
+    .controls button:hover {
+      background: #e6edf6;
+      border-color: #bdd4e6;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+      color: #1e466e;
+    }
+    .controls button:active {
+      transform: translateY(1px);
+    }
+
+    /* selection status row */
+    .selection-status {
+      background: #fafcfd;
+      padding: 0.7rem 2rem;
+      border-top: 1px solid #e9edf2;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      color: #2c5a7a;
+    }
+    .status-badge {
+      background: #eef2f9;
+      padding: 0.2rem 1rem;
+      border-radius: 40px;
+      font-weight: 500;
+    }
+    .legend-note {
+      font-size: 0.7rem;
+      color: #7f8c8d;
+    }
+
+    /* tree list style hierarchy */
+    .grandparent .parent {
+      position: relative;
+    }
+    .grandparent .parent::before {
+      content: '';
+      position: absolute;
+      left: -12px;
+      top: 18px;
+      width: 8px;
+      height: 8px;
+      background: #aac7e0;
+      border-radius: 10px;
+    }
+    
+    @media (max-width: 640px) {
+      body { padding: 1rem; }
+      .dom-panel { padding: 1rem; }
+      .child { margin-left: 0.5rem; }
+    }
+
+    /* animated node insert */
+    @keyframes fadeSlide {
+      0% { opacity: 0; transform: translateY(6px); }
+      100% { opacity: 1; transform: translateY(0); }
+    }
+    .new-node {
+      animation: fadeSlide 0.2s ease;
+    }
+  </style>
+</head>
+<body>
+<div class="workspace">
+  <div class="lab-header">
+    <h1>DOM Traversal Interactive </h1>
+  </div>
+  <div class="info-strip">
+    <span><strong> Name: Adeel C.Lumabas</strong> | Sex: Female | Address: Tinorongan, Sagñay, Camarines</span>
+    <span><strong>Course, Year & Section: BSIT- 2D </strong> | Name of School: Partido State University</span>
+    <span><strong> PF2 </strong> Event Drivin Programming | 2nd Sem AY 2025-2026</span>
+  </div>
+
+  <!-- DOM Tree -->
+  <div class="dom-panel" id="domTreeContainer">
+    <div id="grandparent" class="grandparent tree-node">
+       Grandparent
+      <div class="parent tree-node" data-type="parent"> Parent 1
+        <div class="children-container">
+          <div class="child tree-node"> Child 1</div>
+          <div class="child tree-node"> Child 2</div>
+        </div>
+      </div>
+      <div class="parent tree-node" data-type="parent"> Parent 2
+        <div class="children-container">
+          <div class="child tree-node"> Child 3</div>
+          <div class="child tree-node"> Child 4</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button id="traverseDown">⬇️ Traverse Down</button>
+    <button id="traverseUp">⬆️ Traverse Up</button>
+    <button id="traverseNext">➡️ Next Sibling</button>
+    <button id="traversePrev">⬅️ Previous Sibling</button>
+    <button id="addChild"> Add Child</button>
+    <button id="deleteNode"> Delete Current</button>
+  </div>
+
+  <div class="selection-status">
+    <div> <strong>Selected:</strong> <span id="selectedLabel">None (click any node)</span></div>
+    <div class="legend-note"> Click on Grandparent, Parent or Child → then use traversal</div>
+  </div>
+
+<script>
+
+  // Styling 
+  let selectedNode = null;
+
+  // Helper: update status UI
+  function updateStatusLabel() {
+    const labelSpan = document.getElementById('selectedLabel');
+    if (!selectedNode) {
+      labelSpan.textContent = 'None (click a node)';
+      labelSpan.style.color = '#8ba0bc';
+      return;
+    }
+    let nodeType = '';
+    if (selectedNode.classList.contains('grandparent')) nodeType = ' Grandparent';
+    else if (selectedNode.classList.contains('parent')) nodeType = ' Parent';
+    else if (selectedNode.classList.contains('child')) nodeType = ' Child';
+    else nodeType = 'Element';
+    let content = selectedNode.textContent.trim().substring(0, 32);
+    if (content.length > 28) content = content.slice(0, 25) + '…';
+    labelSpan.innerHTML = `${nodeType} · "${content}"`;
+    labelSpan.style.color = '#e67e22';
+  }
+
+  // Highlight function
+  function selectNode(node) {
+    if (!node) return;
+    if (selectedNode) {
+      selectedNode.classList.remove('highlight');
+    }
+    selectedNode = node;
+    selectedNode.classList.add('highlight');
+    updateStatusLabel();
+    // smooth scroll if needed
+    selectedNode.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // Global re-attach events for dynamic nodes
+  function bindClickEvents() {
+    const allNodes = document.querySelectorAll('.grandparent, .parent, .child');
+    allNodes.forEach(node => {
+      // avoid duplicate listeners by removing previous
+      if (node._clickHandler) {
+        node.removeEventListener('click', node._clickHandler);
+      }
+      const handler = function(e) {
+        e.stopPropagation();
+        selectNode(this);
+      };
+      node.addEventListener('click', handler);
+      node._clickHandler = handler;
+    });
+  }
+
+  // Refresh event binding + check if selected node still exists
+  function refreshDOMEvents() {
+    bindClickEvents();
+    if (selectedNode && !document.body.contains(selectedNode)) {
+      selectedNode = null;
+      updateStatusLabel();
+    }
+    // if selected node exists but highlight missing due to re-render
+    if (selectedNode && document.body.contains(selectedNode) && !selectedNode.classList.contains('highlight')) {
+      selectedNode.classList.add('highlight');
+    }
+  }
+
+  // Helper: get parent in hierarchy (only grandparent/parent)
+  function getParentInTree(node) {
+    let parent = node.parentElement;
+    while (parent && parent !== document.body && !parent.classList.contains('grandparent') && !parent.classList.contains('parent')) {
+      parent = parent.parentElement;
+    }
+    if (parent && (parent.classList.contains('grandparent') || parent.classList.contains('parent'))) return parent;
+    return null;
+  }
+
+  // ---------- Traversal implementations ----------
+  function traverseDown() {
+    if (!selectedNode) { alert(' Please click on a node first.'); return; }
+    // For child nodes: no children
+    if (selectedNode.classList.contains('child')) {
+      alert(' Child nodes have no children (leaf nodes).');
+      return;
+    }
+    // For parent or grandparent: get first child element that is .parent or .child
+    let firstChild = null;
+    if (selectedNode.classList.contains('grandparent')) {
+      firstChild = selectedNode.querySelector(':scope > .parent');
+    } else if (selectedNode.classList.contains('parent')) {
+      // get first direct .child inside the children-container OR immediate .child
+      const container = selectedNode.querySelector('.children-container');
+      if (container && container.firstElementChild && container.firstElementChild.classList.contains('child')) {
+        firstChild = container.firstElementChild;
+      } else {
+        // fallback direct child
+        firstChild = selectedNode.querySelector(':scope > .children-container > .child');
+      }
+    }
+    if (firstChild) {
+      selectNode(firstChild);
+    } else {
+      alert(' No child element to traverse down into.');
+    }
+  }
+
+  function traverseUp() {
+    if (!selectedNode) { alert('Select a node first.'); return; }
+    const parentNode = getParentInTree(selectedNode);
+    if (parentNode) {
+      selectNode(parentNode);
+    } else {
+      alert(' Already at the highest level (Grandparent).');
+    }
+  }
+
+  function traverseNext() {
+    if (!selectedNode) { alert('Select a node.'); return; }
+    let sibling = selectedNode.nextElementSibling;
+    while (sibling && !sibling.classList) sibling = sibling.nextElementSibling;
+    // Handle siblings inside parent container for children
+    if (!sibling && selectedNode.parentElement && selectedNode.parentElement.classList.contains('children-container')) {
+      sibling = selectedNode.nextElementSibling;
+    }
+    if (sibling && (sibling.classList.contains('parent') || sibling.classList.contains('child'))) {
+      selectNode(sibling);
+    } else {
+      alert('No next sibling in this level.');
+    }
+  }
+
+  function traversePrev() {
+    if (!selectedNode) { alert('Select a node.'); return; }
+    let sibling = selectedNode.previousElementSibling;
+    while (sibling && !sibling.classList) sibling = sibling.previousElementSibling;
+    if (sibling && (sibling.classList.contains('parent') || sibling.classList.contains('child'))) {
+      selectNode(sibling);
+    } else {
+      alert(' No previous sibling.');
+    }
+  }
+
+  // ---------- Add child
+  function addChildOperation() {
+    if (!selectedNode) {
+      alert(' Select a Grandparent or Parent node first.');
+      return;
+    }
+    if (selectedNode.classList.contains('grandparent')) {
+      // create new Parent with two children 
+      const newParent = document.createElement('div');
+      newParent.className = 'parent tree-node';
+      newParent.textContent = ' New Parent';
+      const childrenWrapper = document.createElement('div');
+      childrenWrapper.className = 'children-container';
+      const newChild1 = document.createElement('div');
+      newChild1.className = 'child tree-node';
+      newChild1.textContent = ' New Child A';
+      const newChild2 = document.createElement('div');
+      newChild2.className = 'child tree-node';
+      newChild2.textContent = ' New Child B';
+      childrenWrapper.appendChild(newChild1);
+      childrenWrapper.appendChild(newChild2);
+      newParent.appendChild(childrenWrapper);
+      selectedNode.appendChild(newParent);
+      // add animation class
+      newParent.classList.add('new-node');
+      refreshDOMEvents();
+      selectNode(newParent);
+      setTimeout(() => newParent.classList.remove('new-node'), 300);
+    } 
+    else if (selectedNode.classList.contains('parent')) {
+      // add a new child inside children-container 
+      let container = selectedNode.querySelector('.children-container');
+      if (!container) {
+        container = document.createElement('div');
+        container.className = 'children-container';
+        selectedNode.appendChild(container);
+      }
+      const freshChild = document.createElement('div');
+      freshChild.className = 'child tree-node';
+      const childCount = container.children.length + 1;
+      freshChild.textContent = ` New Child ${childCount}`;
+      container.appendChild(freshChild);
+      freshChild.classList.add('new-node');
+      refreshDOMEvents();
+      selectNode(freshChild);
+      setTimeout(() => freshChild.classList.remove('new-node'), 300);
+    }
+    else {
+      alert(' Child nodes cannot have children (only Parents or Grandparent can add).');
+    }
+  }
+
+  // ---------- Delete current node (grandparent protected) ----------
+  function deleteCurrent() {
+    if (!selectedNode) {
+      alert(' No node selected. Click an element to delete.');
+      return;
+    }
+    if (selectedNode.classList.contains('grandparent')) {
+      alert(' Cannot delete the root Grandparent node!');
+      return;
+    }
+    const confirmDel = confirm(`Delete "${selectedNode.textContent.trim().slice(0, 45)}" ?`);
+    if (!confirmDel) return;
+    const parentEl = selectedNode.parentElement;
+    if (!parentEl) return;
+    // remove selected node
+    parentEl.removeChild(selectedNode);
+    // after deletion, if children-container becomes empty inside a parent, we could optionally leave it, fine.
+    selectedNode = null;
+    refreshDOMEvents();
+    updateStatusLabel();
+    alert(' Node removed.');
+  }
+
+  
+  function ensureProperStructure() {
+    const allParents = document.querySelectorAll('.parent');
+    allParents.forEach(parent => {
+      let container = parent.querySelector('.children-container');
+      const directChildren = Array.from(parent.children).filter(child => child.classList && child.classList.contains('child') && !child.closest('.children-container'));
+      if (directChildren.length > 0 && !container) {
+        container = document.createElement('div');
+        container.className = 'children-container';
+        directChildren.forEach(ch => parent.removeChild(ch));
+        directChildren.forEach(ch => container.appendChild(ch));
+        parent.appendChild(container);
+      } else if (!container && parent.children.length === 0) {
+        container = document.createElement('div');
+        container.className = 'children-container';
+        parent.appendChild(container);
+      }
+    });
+    bindClickEvents();
+  }
+
+  // initial call
+  ensureProperStructure();
+  refreshDOMEvents();
+
+  // set default selection: grandparent on load
+  const defaultGP = document.getElementById('grandparent');
+  if (defaultGP) selectNode(defaultGP);
+
+  // ---- Button Event listeners (robust) ----
+  document.getElementById('traverseDown').addEventListener('click', traverseDown);
+  document.getElementById('traverseUp').addEventListener('click', traverseUp);
+  document.getElementById('traverseNext').addEventListener('click', traverseNext);
+  document.getElementById('traversePrev').addEventListener('click', traversePrev);
+  document.getElementById('addChild').addEventListener('click', addChildOperation);
+  document.getElementById('deleteNode').addEventListener('click', deleteCurrent);
+
+  // MutationObserver to maintain styling and event binding after any DOM change
+  const observer = new MutationObserver(() => {
+    ensureProperStructure();
+    refreshDOMEvents();
+  });
+  const targetNode = document.getElementById('grandparent');
+  if (targetNode) {
+    observer.observe(targetNode, { childList: true, subtree: true });
+  }
+
+  // Extra re-binding after dynamic changes due to inner updates
+  window.addEventListener('load', () => {
+    ensureProperStructure();
+    refreshDOMEvents();
+    if (!selectedNode && defaultGP) selectNode(defaultGP);
+  });
+</script>
+</body>
+</html>
